@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kumustahan · Group video calls</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0d1b21; --panel:#14262e; --raise:#1c3540; --line:#2a4651;
+  --lagoon:#19a7b0; --lagoon-d:#12858d; --mango:#f6b042; --danger:#ef5b5b;
+  --text:#e6f0f1; --muted:#8fa9b0; --paper:#f3f7f7; --paper-ink:#12262d;
+  --display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--body);background:var(--ink);color:var(--text);line-height:1.5}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--mango);outline-offset:2px}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#login[hidden],#app[hidden]{display:none}
+
+/* ---------- Login ---------- */
+#login{min-height:100%;display:grid;grid-template-columns:1.1fr 1fr}
+.brand-side{background:var(--panel);padding:56px;display:flex;flex-direction:column;justify-content:space-between;gap:40px;border-right:1px solid var(--line)}
+.logo{font:800 1.5rem var(--display);display:flex;align-items:center;gap:10px}
+.logo i{width:14px;height:14px;border-radius:50%;background:var(--mango);box-shadow:0 0 0 5px rgba(246,176,66,.25)}
+.brand-side h1{font:800 clamp(2.4rem,5vw,4rem)/1.02 var(--display);margin:0;max-width:11ch;letter-spacing:-.02em}
+.brand-side p{color:var(--muted);max-width:38ch;margin:16px 0 0}
+.mosaic{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:420px}
+.mosaic span{aspect-ratio:4/3;border-radius:14px;background:var(--raise);display:grid;place-items:center;font:700 1.1rem var(--display)}
+.mosaic span:nth-child(2){background:var(--lagoon-d)}
+.mosaic span:nth-child(3){outline:3px solid var(--mango);outline-offset:-3px}
+.mosaic span:nth-child(5){background:#3a2f55}
+.login-side{background:var(--paper);color:var(--paper-ink);display:grid;place-items:center;padding:32px}
+.card{width:min(100%,400px)}
+.card h2{font:700 1.7rem var(--display);margin:0 0 6px}
+.card>p{margin:0 0 28px;color:#52707a}
+.oauth{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:14px 18px;margin-bottom:12px;border-radius:12px;border:1.5px solid #c5d6d9;background:#fff;color:var(--paper-ink);font-weight:600;text-decoration:none;transition:border-color .15s,transform .15s}
+.oauth:hover{border-color:var(--lagoon);transform:translateY(-1px)}
+.oauth.gh{background:#12262d;color:#fff;border-color:#12262d}
+.oauth svg{width:22px;height:22px}
+#session-status{display:flex;align-items:center;gap:10px;margin-top:20px;color:#52707a;font-size:.92rem;min-height:24px}
+#session-status:empty{display:none}
+#session-status::before{content:"";width:16px;height:16px;border-radius:50%;border:2.5px solid #c5d6d9;border-top-color:var(--lagoon);animation:spin .8s linear infinite}
+#session-status:empty::before{display:none}
+#error{margin-top:16px;padding:12px 14px;border-radius:10px;background:#fde8e8;color:#8f1d1d;border:1px solid #f5b9b9;font-size:.92rem}
+#error:empty{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- App shell ---------- */
+#app{height:100%;display:grid;grid-template-rows:auto 1fr;grid-template-columns:1fr 330px;grid-template-areas:"head head" "stage chat"}
+#app.chat-closed{grid-template-columns:1fr 0}
+.top{grid-area:head;display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top .logo{font-size:1.2rem;margin-right:auto}
+#status{padding:5px 12px;border-radius:99px;background:var(--raise);color:var(--muted);font-size:.85rem;font-weight:500}
+#status:empty{display:none}
+.user{display:flex;align-items:center;gap:10px}
+.avatar{position:relative;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--lagoon);color:#06262a;font:700 .95rem var(--display);flex:none;overflow:hidden}
+.avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#identity{font-weight:600;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#logout{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:transparent;font-weight:500}
+#logout:hover{background:var(--raise)}
+
+/* ---------- Video stage ---------- */
+.stage{grid-area:stage;position:relative;min-width:0;min-height:0;padding:16px 16px 104px;overflow:auto}
+#videos{height:100%;min-height:260px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));grid-auto-rows:minmax(180px,1fr)}
+#videos video,.tile{width:100%;height:100%;min-height:0;border-radius:18px;background:var(--raise);object-fit:cover;border:2px solid transparent}
+#videos video:not(:only-child){transition:border-color .2s}
+#local{transform:scaleX(-1)}
+.tile{position:relative;overflow:hidden;display:grid}
+.tile video{grid-area:1/1;border:0;border-radius:0;width:100%;height:100%;object-fit:cover;position:relative;z-index:1}
+.tile .fallback{grid-area:1/1;place-self:center;width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:var(--lagoon-d);font:800 2rem var(--display);z-index:0}
+.tile.speaking{border-color:var(--mango)}
+.badge{position:absolute;left:10px;bottom:10px;z-index:2;padding:4px 10px;border-radius:8px;background:rgba(13,27,33,.78);font-size:.82rem;font-weight:600}
+@media (min-width:1100px){#videos:has(> :nth-child(5)){grid-template-columns:repeat(4,1fr)}}
+
+/* ---------- Control bar ---------- */
+.controls{position:fixed;left:calc(50% - 165px);transform:translateX(-50%);bottom:20px;z-index:20;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:99px;background:rgba(20,38,46,.94);border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.4);backdrop-filter:blur(8px)}
+#app.chat-closed .controls{left:50%}
+.controls button{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;min-width:48px;padding:0 16px;border-radius:99px;border:0;background:var(--raise);font-weight:600;position:relative;transition:background .15s}
+.controls button:hover:not(:disabled){background:#27505c}
+.controls button:disabled{opacity:.4;cursor:not-allowed}
+.controls button.off,.controls button[aria-pressed="false"]{background:var(--danger);color:#fff}
+#join{background:var(--lagoon);color:#052428}
+#join:hover:not(:disabled){background:#26bcc6}
+#leave{background:var(--danger);color:#fff}
+#leave:hover:not(:disabled){background:#f77676}
+#video-toggle,#audio-toggle,#chat-toggle{padding:0}
+.dot{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--mango);display:none}
+.dot.on{display:block}
+
+/* ---------- Chat ---------- */
+.chat{grid-area:chat;display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--line);overflow:hidden}
+#app.chat-closed .chat{visibility:hidden}
+.chat h3{margin:0;padding:16px 18px;font:700 1rem var(--display);border-bottom:1px solid var(--line)}
+#chat-log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.chat-entry{max-width:85%;padding:9px 13px;border-radius:16px 16px 16px 4px;background:var(--raise);font-size:.93rem;overflow-wrap:anywhere;display:flex;align-items:flex-start;gap:8px}
+.chat-entry.me,.chat-entry.self{align-self:flex-end;background:var(--lagoon);color:#052428;border-radius:16px 16px 4px 16px}
+.chat-entry .avatar{width:24px;height:24px;font-size:.75rem}
+.chat-entry strong{display:block;font-size:.76rem;opacity:.8;margin-bottom:2px}
+.chat-entry p{margin:0;white-space:pre-wrap}
+#chat-form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+#chat-input{flex:1;min-width:0;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--ink);color:var(--text);font:inherit}
+#chat-input::placeholder{color:var(--muted)}
+#chat-send{padding:0 16px;border-radius:12px;border:0;background:var(--lagoon);color:#052428;font-weight:700}
+#chat-send:disabled{opacity:.4}
+
+/* ---------- Responsive ---------- */
+@media (max-width:900px){
+  #login{grid-template-columns:1fr}
+  .brand-side{padding:28px;gap:24px;border-right:0}
+  .mosaic{display:none}
+  #app,#app.chat-closed{grid-template-columns:1fr}
+  #app{grid-template-areas:"head" "stage"}
+  .chat{position:fixed;inset:60px 0 0 auto;width:min(100%,360px);z-index:30;transform:translateX(0);transition:transform .25s}
+  #app.chat-closed .chat{visibility:visible;transform:translateX(105%)}
+  .controls,#app.chat-closed .controls{left:50%;max-width:calc(100% - 16px);gap:6px;padding:8px 10px}
+  .controls button{padding:0 12px;height:44px}
+  #identity,#join .lbl,#leave .lbl{display:none}
+  #logout .lbl{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cam" viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-join" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-leave" viewBox="0 0 24 24"><path d="M3 14c5-5 13-5 18 0l-2 3-3.5-1.5V13a9 9 0 0 0-7 0v2.5L5 17z"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></symbol>
+</svg>
+
+<!-- ===================== LOGIN ===================== -->
+<main id="login">
+  <section class="brand-side">
+    <div class="logo"><i></i>Kumustahan</div>
+    <div>
+      <h1>Your group, on one call.</h1>
+      <p>Sign in with the account you already use. Join a room, see everyone, and chat while you talk.</p>
+    </div>
+    <div class="mosaic" aria-hidden="true"><span>AB</span><span>CD</span><span>EF</span><span>GH</span><span>IJ</span></div>
+  </section>
+  <section class="login-side">
+    <div class="card">
+      <h2>Sign in</h2>
+      <p>Choose a provider to continue to the call.</p>
+      <a class="oauth" href="/login/google">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.4-.18-2.05H12v3.87h5.39a4.6 4.6 0 0 1-2 3.02v2.5h3.23c1.89-1.74 2.98-4.3 2.98-7.34z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.42l-3.23-2.5c-.9.6-2.04.95-3.39.95-2.6 0-4.8-1.76-5.59-4.12H3.07v2.58A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.41 13.91a6 6 0 0 1 0-3.82V7.51H3.07a10 10 0 0 0 0 8.98z"/><path fill="#EA4335" d="M12 5.97c1.47 0 2.79.5 3.83 1.5l2.87-2.87A9.6 9.6 0 0 0 12 2 10 10 0 0 0 3.07 7.51l3.34 2.58C7.2 7.73 9.4 5.97 12 5.97z"/></svg>
+        Continue with Google
+      </a>
+      <a class="oauth gh" href="/login/github">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
+        Continue with GitHub
+      </a>
+      <div id="session-status" role="status">Checking your session…</div>
+      <div id="error" role="alert"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ===================== APP ===================== -->
+<div id="app" hidden>
+  <header class="top">
+    <div class="logo"><i></i>Kumustahan</div>
+    <span id="status"></span>
+    <div class="user">
+      <span class="avatar" id="avatar" aria-hidden="true">?</span>
+      <span id="identity"></span>
+    </div>
+    <button id="logout" type="button"><svg class="ico"><use href="#i-out"/></svg><span class="lbl">Log out</span></button>
+  </header>
+
+  <section class="stage">
+    <div id="videos">
+      <div class="tile" id="local-tile">
+        <span class="fallback" aria-hidden="true">You</span>
+        <video id="local" autoplay muted playsinline></video>
+        <span class="badge">You</span>
+      </div>
+    </div>
+  </section>
+
+  <aside class="chat" aria-label="Chat">
+    <h3>Chat</h3>
+    <div id="chat-log" aria-live="polite"></div>
+    <form id="chat-form" autocomplete="off">
+      <input id="chat-input" type="text" maxlength="1000" placeholder="Message the group" aria-label="Message" disabled>
+      <button id="chat-send" type="submit" disabled>Send</button>
+    </form>
+  </aside>
+
+  <nav class="controls" aria-label="Call controls">
+    <button id="join" type="button"><svg class="ico"><use href="#i-join"/></svg><span class="lbl">Join call</span></button>
+    <button id="leave" type="button" disabled><svg class="ico"><use href="#i-leave"/></svg><span class="lbl">Leave</span></button>
+    <button id="video-toggle" type="button" aria-pressed="true" aria-label="Camera on" title="Camera"><svg class="ico"><use href="#i-cam"/></svg></button>
+    <button id="audio-toggle" type="button" aria-pressed="true" aria-label="Microphone on" title="Microphone"><svg class="ico"><use href="#i-mic"/></svg></button>
+    <button id="chat-toggle" type="button" aria-label="Show or hide chat" title="Chat"><svg class="ico"><use href="#i-chat"/></svg><span class="dot" id="chat-dot"></span></button>
+  </nav>
+</div>
+
+<!-- UI-only helpers: read-only observers, they never touch your call/signaling logic -->
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  var app=$('app'),log=$('chat-log'),dot=$('chat-dot'),ident=$('identity'),av=$('avatar');
+  if(window.innerWidth<=900) app.classList.add('chat-closed');
+  $('chat-toggle').addEventListener('click',function(){
+    app.classList.toggle('chat-closed'); dot.classList.remove('on');
+  });
+  new MutationObserver(function(){
+    log.scrollTop=log.scrollHeight;
+    if(app.classList.contains('chat-closed')) dot.classList.add('on');
+  }).observe(log,{childList:true});
+})();
+</script>
+
+<!-- Starter WebRTC / WebSocket logic adapted to Kumustahan -->
+<script>
+  const login = document.getElementById("login");
+  const app = document.getElementById("app");
+  const sessionStatus = document.getElementById("session-status");
+  const errorBox = document.getElementById("error");
+  const join = document.getElementById("join");
+  const leave = document.getElementById("leave");
+  const status = document.getElementById("status");
+  const localVideo = document.getElementById("local");
+  const videos = document.getElementById("videos");
+  const videoToggle = document.getElementById("video-toggle");
+  const audioToggle = document.getElementById("audio-toggle");
+  const chatInput = document.getElementById("chat-input");
+  const chatSend = document.getElementById("chat-send");
+  const chatLog = document.getElementById("chat-log");
+  const headerAvatar = document.getElementById("avatar");
+  const enabled = { video: true, audio: true };
+  const iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
+
+  let stream = null;
+  let socket = null;
+  const participants = new Map();
+  let selfId = null;
+  let selfUser = null;
+  let messages = Promise.resolve();
+  let generation = 0;
+  let chatReady = false;
+
+  function setStatus(message) { status.textContent = message; }
+  function showError(message) { errorBox.textContent = message; errorBox.hidden = false; }
+  function setChatReady(ready) {
+    chatReady = ready;
+    chatInput.disabled = !ready;
+    chatSend.disabled = !ready;
+  }
+  function avatar(user) {
+    const icon = document.createElement("span");
+    icon.className = "avatar";
+    const initial = (user?.name || user?.login || user?.email || "P").trim().charAt(0).toUpperCase() || "P";
+    icon.textContent = initial;
+    try {
+      const url = new URL(user?.picture);
+      const host = url.hostname.toLowerCase();
+      if (url.protocol === "https:" &&
+          (host === "avatars.githubusercontent.com" || host.endsWith(".googleusercontent.com"))) {
+        const image = document.createElement("img");
+        image.alt = "";
+        image.referrerPolicy = "no-referrer";
+        image.addEventListener("error", () => image.remove());
+        image.src = url.href;
+        icon.prepend(image);
+      }
+    } catch {
+      // A missing or invalid provider picture uses the initial instead.
+    }
+    return icon;
+  }
+  function setHeaderAvatar(user) {
+    const next = avatar(user);
+    headerAvatar.replaceChildren(...next.childNodes);
+  }
+  function addChat(user, text, isSelf = false) {
+    const entry = document.createElement("div");
+    entry.className = isSelf ? "chat-entry me" : "chat-entry";
+    const content = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = user?.name || user?.login || "Participant";
+    const body = document.createElement("p");
+    body.textContent = text;
+    content.append(name, body);
+    entry.append(avatar(user), content);
+    chatLog.appendChild(entry);
+    chatLog.scrollTop = chatLog.scrollHeight;
+  }
+  function removeParticipant(id) {
+    const participant = participants.get(id);
+    if (!participant) return;
+    participants.delete(id);
+    const current = participant.peer;
+    participant.peer = null;
+    if (current) current.close();
+    participant.tile.remove();
+    setChatReady(participants.size > 0);
+    setStatus(participants.size ? `${participants.size} participant(s) in the call.` : "Waiting for participants...");
+  }
+  function addParticipant(id, user) {
+    if (participants.has(id)) return participants.get(id);
+    const tile = document.createElement("div");
+    tile.className = "tile";
+    const fallback = document.createElement("span");
+    fallback.className = "fallback";
+    fallback.setAttribute("aria-hidden", "true");
+    fallback.textContent = (user?.name || user?.login || "P").trim().charAt(0).toUpperCase() || "P";
+    const video = document.createElement("video");
+    video.autoplay = true;
+    video.playsInline = true;
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.textContent = user?.name || user?.login || "Participant";
+    tile.append(fallback, video, badge);
+    videos.appendChild(tile);
+    const participant = { id, user, tile, video, peer: null, candidates: [] };
+    participants.set(id, participant);
+    setChatReady(true);
+    setStatus(`${participants.size} participant(s) in the call.`);
+    return participant;
+  }
+  function cleanup(message) {
+    generation++;
+    if (socket) {
+      socket.onclose = null;
+      socket.close();
+    }
+    socket = null;
+    for (const id of [...participants.keys()]) removeParticipant(id);
+    selfId = null;
+    selfUser = null;
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    stream = null;
+    localVideo.srcObject = null;
+    join.disabled = false;
+    leave.disabled = true;
+    videoToggle.disabled = false;
+    audioToggle.disabled = false;
+    setChatReady(false);
+    setStatus(message);
+  }
+  function send(data) {
+    if (!socket || socket.readyState !== WebSocket.OPEN) throw new Error("Signaling disconnected");
+    socket.send(JSON.stringify(data));
+  }
+  function sendSignal(id, data) {
+    send({ kind: "signal", target: id, data });
+  }
+  function createPeer(participant, answering = false) {
+    const current = new RTCPeerConnection({ iceServers });
+    const incoming = new MediaStream();
+    participant.peer = current;
+    if (!answering) {
+      for (const kind of ["audio", "video"]) {
+        const track = stream.getTracks().find(item => item.kind === kind);
+        current.addTransceiver(track || kind, { direction: "sendrecv", streams: [stream] });
+      }
+    }
+    current.onicecandidate = event => {
+      if (participant.peer === current && event.candidate && socket && socket.readyState === WebSocket.OPEN) {
+        sendSignal(participant.id, { type: "candidate", candidate: event.candidate });
+      }
+    };
+    current.ontrack = event => {
+      if (participant.peer === current) {
+        incoming.addTrack(event.track);
+        participant.video.srcObject = incoming;
+      }
+    };
+    current.onconnectionstatechange = () => {
+      if (participant.peer !== current) return;
+      if (current.connectionState === "connected") setStatus(`${participants.size} participant(s) in the call.`);
+      if (current.connectionState === "failed") setStatus(`Connection to ${participant.user.name} failed. A TURN server may be required.`);
+      if (current.connectionState === "disconnected") setStatus("Connection interrupted.");
+    };
+    return current;
+  }
+  async function handleMessage(text, myGeneration) {
+    if (myGeneration !== generation) return;
+    const message = JSON.parse(text);
+    if (message.kind === "self") {
+      selfId = message.id;
+      selfUser = message.user;
+      setHeaderAvatar(selfUser);
+      setStatus("Waiting for participants...");
+      return;
+    }
+    if (message.kind === "left") {
+      removeParticipant(message.id);
+      return;
+    }
+    if (message.kind === "existing" || message.kind === "joined") {
+      const participant = addParticipant(message.id, message.user);
+      if (message.kind !== "existing") return;
+      const current = createPeer(participant);
+      const offer = await current.createOffer();
+      if (myGeneration !== generation || participant.peer !== current || !participants.has(message.id)) return;
+      await current.setLocalDescription(offer);
+      if (myGeneration === generation && participant.peer === current && participants.has(message.id)) {
+        sendSignal(message.id, { type: "offer", description: current.localDescription });
+      }
+      return;
+    }
+    if (message.kind === "chat") {
+      const isSelf = message.from === selfId;
+      const user = isSelf ? selfUser : participants.get(message.from)?.user;
+      if (user && typeof message.text === "string" && message.text.length <= 1000) addChat(user, message.text, isSelf);
+      return;
+    }
+    if (message.kind !== "signal") return;
+    const participant = participants.get(message.from);
+    if (!participant || !message.data) return;
+    const data = message.data;
+    if (data.type === "offer") {
+      const current = createPeer(participant, true);
+      await current.setRemoteDescription(data.description);
+      if (myGeneration !== generation || participant.peer !== current || !participants.has(message.from)) return;
+      for (const transceiver of current.getTransceivers()) {
+        const kind = transceiver.receiver.track.kind;
+        transceiver.direction = "sendrecv";
+        transceiver.sender.setStreams(stream);
+        const track = stream.getTracks().find(item => item.kind === kind);
+        if (track) await transceiver.sender.replaceTrack(track);
+      }
+      for (const candidate of participant.candidates) await current.addIceCandidate(candidate);
+      participant.candidates = [];
+      const answer = await current.createAnswer();
+      await current.setLocalDescription(answer);
+      if (myGeneration === generation && participant.peer === current && participants.has(message.from)) {
+        sendSignal(message.from, { type: "answer", description: current.localDescription });
+      }
+    } else if (data.type === "answer" && participant.peer) {
+      const current = participant.peer;
+      await current.setRemoteDescription(data.description);
+      if (myGeneration !== generation || participant.peer !== current || !participants.has(message.from)) return;
+      for (const candidate of participant.candidates) await current.addIceCandidate(candidate);
+      participant.candidates = [];
+    } else if (data.type === "candidate") {
+      if (participant.peer && participant.peer.remoteDescription) await participant.peer.addIceCandidate(data.candidate);
+      else participant.candidates.push(data.candidate);
+    }
+  }
+  join.addEventListener("click", async () => {
+    join.disabled = true;
+    leave.disabled = false;
+    videoToggle.disabled = true;
+    audioToggle.disabled = true;
+    const myGeneration = ++generation;
+    setStatus("Preparing your call...");
+    try {
+      const acquired = enabled.video || enabled.audio
+        ? await navigator.mediaDevices.getUserMedia({ video: enabled.video, audio: enabled.audio })
+        : new MediaStream();
+      if (myGeneration !== generation) {
+        acquired.getTracks().forEach(track => track.stop());
+        return;
+      }
+      stream = acquired;
+      localVideo.srcObject = stream;
+      videoToggle.disabled = false;
+      audioToggle.disabled = false;
+      socket = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/signal`);
+      socket.onopen = () => setStatus("Connected to signaling server...");
+      socket.onmessage = event => {
+        messages = messages.then(() => handleMessage(event.data, myGeneration)).catch(error => {
+          console.error("WebRTC signaling error:", error);
+          if (myGeneration === generation) cleanup("Signaling failed. Please join again.");
+        });
+      };
+      socket.onerror = () => setStatus("Could not connect to the signaling server.");
+      socket.onclose = () => {
+        if (myGeneration === generation) cleanup("Signaling disconnected. The call may be full or your session may have expired.");
+      };
+    } catch (error) {
+      console.error("Could not start call:", error);
+      if (myGeneration === generation) cleanup("Could not access the selected devices or start signaling.");
+    }
+  });
+  async function toggleMedia(kind, button) {
+    const desired = !enabled[kind];
+    const myGeneration = generation;
+    let addedTrack = null;
+    button.disabled = true;
+    try {
+      if (stream) {
+        let track = stream.getTracks().find(item => item.kind === kind);
+        if (desired && !track) {
+          const acquired = await navigator.mediaDevices.getUserMedia({ [kind]: true });
+          if (myGeneration !== generation || !stream) {
+            acquired.getTracks().forEach(item => item.stop());
+            return;
+          }
+          track = acquired.getTracks()[0];
+          if (!track) throw new Error(`No ${kind} track was returned`);
+          stream.addTrack(track);
+          addedTrack = track;
+          for (const participant of participants.values()) {
+            if (!participant.peer) continue;
+            const transceiver = participant.peer.getTransceivers().find(item => item.receiver.track.kind === kind);
+            if (transceiver) await transceiver.sender.replaceTrack(track);
+          }
+          if (myGeneration !== generation) return;
+        }
+        if (track) track.enabled = desired;
+      }
+      enabled[kind] = desired;
+      button.setAttribute("aria-pressed", String(desired));
+      button.classList.toggle("off", !desired);
+      const label = `${kind === "video" ? "Camera" : "Microphone"} ${desired ? "on" : "off"}`;
+      button.setAttribute("aria-label", label);
+      button.setAttribute("title", label);
+    } catch (error) {
+      if (addedTrack) {
+        for (const participant of participants.values()) {
+          if (!participant.peer) continue;
+          const sender = participant.peer.getSenders().find(item => item.track === addedTrack);
+          if (sender) {
+            try { await sender.replaceTrack(null); }
+            catch (rollbackError) { console.error("Could not remove failed media track:", rollbackError); }
+          }
+        }
+        if (stream) stream.removeTrack(addedTrack);
+        addedTrack.stop();
+      }
+      console.error(`Could not change ${kind}:`, error);
+      setStatus(`Could not enable ${kind}. Check device permissions and try again.`);
+    } finally {
+      if (myGeneration === generation) button.disabled = false;
+    }
+  }
+  videoToggle.addEventListener("click", () => toggleMedia("video", videoToggle));
+  audioToggle.addEventListener("click", () => toggleMedia("audio", audioToggle));
+  leave.addEventListener("click", () => cleanup("You left the call."));
+  document.getElementById("chat-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const text = chatInput.value.trim();
+    if (!text || !chatReady) return;
+    try {
+      if (new TextEncoder().encode(text).length > 1000) {
+        setStatus("Messages must be at most 1000 UTF-8 bytes.");
+        return;
+      }
+      send({ kind: "chat", text });
+      chatInput.value = "";
+    } catch (error) {
+      console.error("Could not send chat message:", error);
+      setStatus("Could not send message. Please rejoin the call.");
+    }
+  });
+  document.getElementById("logout").addEventListener("click", async () => {
+    try {
+      const response = await fetch("/logout", { method: "POST" });
+      if (!response.ok) throw new Error("Logout failed");
+      cleanup("You left the call.");
+      app.hidden = true;
+      login.hidden = false;
+      errorBox.hidden = true;
+      chatLog.replaceChildren();
+    } catch (error) {
+      console.error("Logout failed:", error);
+      showError("Could not log out. Please try again.");
+    }
+  });
+  async function checkSession() {
+    try {
+      const response = await fetch("/api/me", { cache: "no-store" });
+      sessionStatus.hidden = true;
+      if (response.status === 401) {
+        if (!app.hidden) cleanup("Session expired. Please sign in again.");
+        app.hidden = true;
+        login.hidden = false;
+        chatLog.replaceChildren();
+        return;
+      }
+      if (!response.ok) throw new Error("Session request failed");
+      const user = await response.json();
+      const displayName = user.name || user.login || user.email || "user";
+      document.getElementById("identity").textContent = displayName;
+      setHeaderAvatar(user);
+      login.hidden = true;
+      app.hidden = false;
+    } catch (error) {
+      console.error("Session check failed:", error);
+      showError("Could not check your session. Please refresh the page.");
+    }
+  }
+  checkSession();
+  setInterval(checkSession, 60000);
+  window.addEventListener("beforeunload", () => cleanup("Call ended."));
+</script>
+</body>
+</html>
