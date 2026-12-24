@@ -105,13 +105,14 @@ server.get = function (path, request) {
     } else {
         server.sendResponse("Not found.", "text/plain", 404);
     }
-     gc();
+    gc();
 };
 
 server.post = function (path, request) {
     server.addHeader("Cache-Control: no-store");
     if (path == "/logout") {
-        if (server.getHeader("Origin") != baseUrl) {
+        var origin = server.getHeader("Origin");
+        if (origin != baseUrl && origin != "https://localhost:443") {
             server.sendResponse("Invalid request origin.", "text/plain", 403);
         } else {
             var sessionId = server.getCookie("bsl_session");
@@ -130,13 +131,14 @@ server.post = function (path, request) {
     } else {
         server.sendResponse("Not found.", "text/plain", 404);
     }
-
-     gc();
+    gc();
 };
 
 server.onConnect = function (clientId, path) {
+    var origin = server.getHeader("Origin");
+    var originValid = (origin == baseUrl || origin == "https://localhost:443");
     var profileJson = server.oauthSessionGet();
-    if (path != "/signal" || server.getHeader("Origin") != baseUrl || profileJson == null) {
+    if (path != "/signal" || !originValid || profileJson == null) {
         server.close(clientId);
     } else {
         var profile = parseJSON(profileJson);
@@ -164,7 +166,7 @@ server.onConnect = function (clientId, path) {
             }
         }
     }
-     gc();
+    gc();
 };
 
 server.onData = function (message, clientId) {
@@ -194,7 +196,7 @@ server.onData = function (message, clientId) {
             }
         }
     }
-     gc();
+    gc();
 };
 
 server.onDisconnect = function (clientId) {
